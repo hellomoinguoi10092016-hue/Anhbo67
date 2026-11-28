@@ -1,0 +1,156 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local HUB_TITLE = "Anh Bo 67 Hub"
+
+local State = {
+	AutoFarm = false,
+	Aimbot = false,
+	FarmDistance = 8,
+	FarmHeight = 10,
+	MaxSearchDistance = 1200,
+	Visible = true,
+}
+
+local function getCharacter()
+	return LocalPlayer.Character
+end
+
+local function getRootPart(char)
+	return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHumanoid(char)
+	return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function isAliveModel(model)
+	if not model or not model:IsA("Model") then
+		return false
+	end
+	local hrp = model:FindFirstChild("HumanoidRootPart")
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	return hrp ~= nil and hum ~= nil and hum.Health > 0
+end
+
+local function getNearestEnemy(maxDist)
+	local char = getCharacter()
+	local myRoot = getRootPart(char)
+	if not myRoot then
+		return nil
+	end
+
+	local enemiesFolder = workspace:FindFirstChild("Enemies")
+	if not enemiesFolder then
+		return nil
+	end
+
+	local closestModel = nil
+	local closestRoot = nil
+	local shortestDistance = maxDist or math.huge
+
+	for _, enemy in ipairs(enemiesFolder:GetChildren()) do
+		if isAliveModel(enemy) then
+			local enemyRoot = enemy:FindFirstChild("HumanoidRootPart")
+			local dist = (enemyRoot.Position - myRoot.Position).Magnitude
+			if dist < shortestDistance then
+				shortestDistance = dist
+				closestModel = enemy
+				closestRoot = enemyRoot
+			end
+		end
+	end
+
+	return closestModel, closestRoot
+end
+
+local function equipWeapon(char)
+	local backpack = LocalPlayer:FindFirstChild("Backpack")
+	if not char or not backpack then
+		return nil
+	end
+
+	local equippedTool = char:FindFirstChildOfClass("Tool")
+	if equippedTool then
+		return equippedTool
+	end
+
+	local preferredTool = nil
+	for _, item in ipairs(backpack:GetChildren()) do
+		if item:IsA("Tool") then
+			if item.ToolTip == "Melee" or item.ToolTip == "Sword" then
+				preferredTool = item
+				break
+			elseif not preferredTool then
+				preferredTool = item
+			end
+		end
+	end
+
+	if preferredTool then
+		local hum = getHumanoid(char)
+		if hum then
+			hum:EquipTool(preferredTool)
+		end
+	end
+
+	return preferredTool
+end
+
+local function triggerAttack()
+	if not Camera then
+		return
+	end
+	local viewportSize = Camera.ViewportSize
+	local x = viewportSize.X * 0.5
+	local y = viewportSize.Y * 0.5
+	VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 0)
+	VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 0)
+end
+
+local function createHubUi()
+	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+	local existingGui = playerGui:FindFirstChild("AnhBo67HubGui")
+	if existingGui then
+		existingGui:Destroy()
+	end
+
+	local screenGui = Instance.new("ScreenGui")
+	screenGui.Name = "AnhBo67HubGui"
+	screenGui.ResetOnSpawn = false
+	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	screenGui.Parent = playerGui
+
+	local mainFrame = Instance.new("Frame")
+	mainFrame.Name = "MainFrame"
+	mainFrame.Size = UDim2.fromOffset(340, 260)
+	mainFrame.Position = UDim2.fromScale(0.5, 0.5)
+	mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	mainFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+	mainFrame.BorderSizePixel = 0
+	mainFrame.Active = true
+	mainFrame.Draggable = true
+	mainFrame.Parent = screenGui
+
+	local mainCorner = Instance.new("UICorner")
+	mainCorner.CornerRadius = UDim.new(0, 14)
+	mainCorner.Parent = mainFrame
+
+	local mainStroke = Instance.new("UIStroke")
+	mainStroke.Color = Color3.fromRGB(220, 68, 55)
+	mainStroke.Thickness = 1.5
+	mainStroke.Parent = mainFrame
+
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.Name = "TitleLabel"
+	titleLabel.Size = UDim2.new(1, -24, 0, 42)
+	titleLabel.Position = UDim2.fromOffset(12, 10)
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Font = Enum.Font.GothamBold
+	titleLabel.TextSize = 20
+	titleLabel.TextColor3 = Color3.fromRGB(245, 247, 250
