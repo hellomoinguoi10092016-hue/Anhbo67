@@ -1,272 +1,707 @@
+--// Anh Bo Ba Khi Hub
+--// Game: Steal an Egg / Egg Simulator
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local VirtualInputManager = game:GetService("VirtualInputManager")
+local VirtualUser = game:GetService("VirtualUser")
+local Workspace = game:GetService("Workspace")
 
 local LocalPlayer = Players.LocalPlayer
-local Camera = workspace.CurrentCamera
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
 
-local HUB_TITLE = "Anh Bo 67 Hub - Blox Fruits"
-
-local State = {
-	AutoFarm = false,
-	Aimbot = false,
-	AutoHaki = false,
-	FarmDistance = 8,
-	FarmHeight = 10,
-	MaxSearchDistance = 1500,
-	Minimized = false,
-}
-
-local function getCharacter()
-	return LocalPlayer.Character
-end
-
-local function getRootPart(char)
-	return char and char:FindFirstChild("HumanoidRootPart")
-end
-
-local function getHumanoid(char)
-	return char and char:FindFirstChildOfClass("Humanoid")
-end
-
-local function isAliveModel(model)
-	if not model or not model:IsA("Model") then
-		return false
-	end
-	local hrp = model:FindFirstChild("HumanoidRootPart")
-	local hum = model:FindFirstChildOfClass("Humanoid")
-	return hrp ~= nil and hum ~= nil and hum.Health > 0
-end
-
-local function getNearestEnemy(maxDist)
-	local char = getCharacter()
-	local myRoot = getRootPart(char)
-	if not myRoot then
-		return nil
-	end
-
-	local enemiesFolder = workspace:FindFirstChild("Enemies")
-	if not enemiesFolder then
-		return nil
-	end
-
-	local bestModel, bestRoot = nil, nil
-	local bestDist = maxDist or math.huge
-
-	for _, enemy in ipairs(enemiesFolder:GetChildren()) do
-		if isAliveModel(enemy) then
-			local eRoot = enemy:FindFirstChild("HumanoidRootPart")
-			local dist = (eRoot.Position - myRoot.Position).Magnitude
-			if dist < bestDist then
-				bestDist = dist
-				bestModel = enemy
-				bestRoot = eRoot
-			end
-		end
-	end
-
-	return bestModel, bestRoot
-end
-
-local function equipWeapon(char)
-	local backpack = LocalPlayer:FindFirstChild("Backpack")
-	local hum = getHumanoid(char)
-	if not char or not backpack or not hum then
-		return
-	end
-
-	if char:FindFirstChildOfClass("Tool") then
-		return
-	end
-
-	for _, item in ipairs(backpack:GetChildren()) do
-		if item:IsA("Tool") and (item.ToolTip == "Melee" or item.ToolTip == "Sword") then
-			hum:EquipTool(item)
-			return
-		end
-	end
-
-	for _, item in ipairs(backpack:GetChildren()) do
-		if item:IsA("Tool") then
-			hum:EquipTool(item)
-			return
-		end
-	end
-end
-
-local function enableBuso(char)
-	if not State.AutoHaki or not char then
-		return
-	end
-	if not char:FindFirstChild("HasBuso") then
-		local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
-		local commF = remotes and remotes:FindFirstChild("CommF_")
-		if commF then
-			pcall(function()
-				commF:InvokeServer("Buso")
-			end)
-		end
-	end
-end
-
-local function clickCenter()
-	if not Camera then
-		return
-	end
-	local vp = Camera.ViewportSize
-	local x, y = vp.X * 0.5, vp.Y * 0.5
-	VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 0)
-	VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 0)
-end
-
-local function buildUi()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local old = playerGui:FindFirstChild("AnhBo67BloxFruitsGui")
-	if old then
-		old:Destroy()
-	end
-
-	local screenGui = Instance.new("ScreenGui")
-	screenGui.Name = "AnhBo67BloxFruitsGui"
-	screenGui.ResetOnSpawn = false
-	screenGui.Parent = playerGui
-
-	local main = Instance.new("Frame")
-	main.Name = "Main"
-	main.Size = UDim2.fromOffset(330, 290)
-	main.Position = UDim2.fromScale(0.5, 0.5)
-	main.AnchorPoint = Vector2.new(0.5, 0.5)
-	main.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
-	main.BorderSizePixel = 0
-	main.Active = true
-	main.Draggable = true
-	main.Parent = screenGui
-
-	Instance.new("UICorner", main).CornerRadius = UDim.new(0, 14)
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(220, 68, 55)
-	stroke.Thickness = 1.5
-	stroke.Parent = main
-
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, -76, 0, 38)
-	title.Position = UDim2.fromOffset(12, 8)
-	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.GothamBold
-	title.TextSize = 17
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextColor3 = Color3.fromRGB(245, 247, 250)
-	title.Text = HUB_TITLE
-	title.Parent = main
-
-	local minBtn = Instance.new("TextButton")
-	minBtn.Size = UDim2.fromOffset(48, 32)
-	minBtn.Position = UDim2.new(1, -60, 0, 11)
-	minBtn.BackgroundColor3 = Color3.fromRGB(48, 53, 66)
-	minBtn.Font = Enum.Font.GothamBold
-	minBtn.TextSize = 13
-	minBtn.TextColor3 = Color3.new(1, 1, 1)
-	minBtn.Text = "-"
-	minBtn.Parent = main
-	Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 8)
-
-	local status = Instance.new("TextLabel")
-	status.Size = UDim2.new(1, -24, 0, 24)
-	status.Position = UDim2.fromOffset(12, 48)
-	status.BackgroundTransparency = 1
-	status.Font = Enum.Font.GothamMedium
-	status.TextSize = 13
-	status.TextXAlignment = Enum.TextXAlignment.Left
-	status.TextColor3 = Color3.fromRGB(175, 182, 196)
-	status.Text = "Status: Idle"
-	status.Parent = main
-
-	local body = Instance.new("Frame")
-	body.Name = "Body"
-	body.Size = UDim2.new(1, 0, 1, -76)
-	body.Position = UDim2.fromOffset(0, 76)
-	body.BackgroundTransparency = 1
-	body.Parent = main
-
-	local function makeToggle(labelText, yPos, getter, setter)
-		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, -32, 0, 46)
-		btn.Position = UDim2.fromOffset(16, yPos)
-		btn.BorderSizePixel = 0
-		btn.Font = Enum.Font.GothamBold
-		btn.TextSize = 14
-		btn.TextColor3 = Color3.new(1, 1, 1)
-		btn.Parent = body
-		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
-
-		local function refresh()
-			local active = getter()
-			btn.Text = labelText .. ": " .. (active and "ON" or "OFF")
-			btn.BackgroundColor3 = active and Color3.fromRGB(36, 150, 82) or Color3.fromRGB(48, 53, 66)
-		end
-
-		refresh()
-		btn.MouseButton1Click:Connect(function()
-			setter(not getter())
-			refresh()
-		end)
-	end
-
-	makeToggle("Auto Farm", 4, function() return State.AutoFarm end, function(v) State.AutoFarm = v end)
-	makeToggle("Aimbot", 58, function() return State.Aimbot end, function(v) State.Aimbot = v end)
-	makeToggle("Auto Buso (Haki)", 112, function() return State.AutoHaki end, function(v) State.AutoHaki = v end)
-
-	minBtn.MouseButton1Click:Connect(function()
-		State.Minimized = not State.Minimized
-		body.Visible = not State.Minimized
-		status.Visible = not State.Minimized
-		minBtn.Text = State.Minimized and "+" or "-"
-		main.Size = State.Minimized and UDim2.fromOffset(330, 54) or UDim2.fromOffset(330, 290)
-	end)
-
-	return status
-end
-
-local statusLabel = buildUi()
-
-task.spawn(function()
-	while true do
-		local char = getCharacter()
-		local hrp = getRootPart(char)
-		local hum = getHumanoid(char)
-
-		if State.AutoFarm and char and hrp and hum and hum.Health > 0 then
-			enableBuso(char)
-			equipWeapon(char)
-
-			local enemy, eRoot = getNearestEnemy(State.MaxSearchDistance)
-			if enemy and eRoot then
-				statusLabel.Text = "Farming: " .. enemy.Name
-				local pos = eRoot.Position + Vector3.new(0, State.FarmHeight, State.FarmDistance)
-				hrp.AssemblyLinearVelocity = Vector3.zero
-				hrp.CFrame = CFrame.lookAt(pos, eRoot.Position)
-				clickCenter()
-			else
-				statusLabel.Text = "Status: No enemy nearby"
-			end
-		else
-			if char and hrp and hum and hum.Health > 0 then
-				enableBuso(char)
-			end
-			statusLabel.Text = State.Aimbot and "Status: Aimbot active" or "Status: Idle"
-		end
-
-		task.wait(0.12)
-	end
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+    Character = newChar
+    HumanoidRootPart = newChar:WaitForChild("HumanoidRootPart")
 end)
 
-RunService.RenderStepped:Connect(function()
-	if not State.Aimbot then
-		return
-	end
-	local _, eRoot = getNearestEnemy(State.MaxSearchDistance)
-	if eRoot and Camera then
-		Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, eRoot.Position + Vector3.new(0, 1.5, 0))
-	end
+local Rarities = {
+    "Divine",
+    "Eternal",
+    "Secret",
+    "Cosmic",
+    "Mythic",
+    "Legendary",
+    "Uncommon",
+    "Common"
+}
+
+local Config = {
+    AutoCollect = false,
+    AutoSteal = false,
+    SelectedRarity = "All",
+    AutoReturnBase = true,
+    AdminAbuseFastReturn = false,
+    AutoBoss = false,
+    AutoTreadmill = false,
+    AutoDeposit = false,
+    EggESP = false,
+    WalkSpeed = 16,
+    AntiAFK = true,
+    CollectDelay = 0.2
+}
+
+LocalPlayer.Idled:Connect(function()
+    if Config.AntiAFK then
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+    end
+end)
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "AnhBoBaKhiHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 440, 0, 430)
+MainFrame.Position = UDim2.new(0.5, -220, 0.5, -215)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 10)
+UICorner.Parent = MainFrame
+
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Color = Color3.fromRGB(0, 170, 255)
+UIStroke.Thickness = 1.5
+UIStroke.Parent = MainFrame
+
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 42)
+Header.BackgroundColor3 = Color3.fromRGB(28, 31, 40)
+Header.BorderSizePixel = 0
+Header.Parent = MainFrame
+
+local HeaderCorner = Instance.new("UICorner")
+HeaderCorner.CornerRadius = UDim.new(0, 10)
+HeaderCorner.Parent = Header
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -50, 1, 0)
+Title.Position = UDim2.new(0, 15, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "Anh Bo Ba Khi Hub | V5"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 15
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Header
+
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Size = UDim2.new(0, 30, 0, 30)
+ToggleBtn.Position = UDim2.new(1, -36, 0, 6)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(40, 44, 56)
+ToggleBtn.Text = "-"
+ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.TextSize = 18
+ToggleBtn.Parent = Header
+
+local BtnCorner = Instance.new("UICorner")
+BtnCorner.CornerRadius = UDim.new(0, 6)
+BtnCorner.Parent = ToggleBtn
+
+local Container = Instance.new("ScrollingFrame")
+Container.Size = UDim2.new(1, -24, 1, -56)
+Container.Position = UDim2.new(0, 12, 0, 48)
+Container.BackgroundTransparency = 1
+Container.ScrollBarThickness = 4
+Container.CanvasSize = UDim2.new(0, 0, 0, 740)
+Container.Parent = MainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Padding = UDim.new(0, 8)
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Parent = Container
+
+local isMinimized = false
+ToggleBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+    Container.Visible = not isMinimized
+    MainFrame:TweenSize(
+        isMinimized and UDim2.new(0, 440, 0, 42) or UDim2.new(0, 440, 0, 430),
+        Enum.EasingDirection.Out,
+        Enum.EasingStyle.Quad,
+        0.2,
+        true
+    )
+    ToggleBtn.Text = isMinimized and "+" or "-"
+end)
+
+local function CreateToggle(text, defaultState, callback)
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(1, -6, 0, 38)
+    Frame.BackgroundColor3 = Color3.fromRGB(30, 33, 42)
+    Frame.BorderSizePixel = 0
+    Frame.Parent = Container
+
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 8)
+    Corner.Parent = Frame
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(1, -70, 1, 0)
+    Label.Position = UDim2.new(0, 12, 0, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = text
+    Label.TextColor3 = Color3.fromRGB(230, 230, 230)
+    Label.Font = Enum.Font.GothamMedium
+    Label.TextSize = 14
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Frame
+
+    local Switch = Instance.new("TextButton")
+    Switch.Size = UDim2.new(0, 48, 0, 24)
+    Switch.Position = UDim2.new(1, -58, 0.5, -12)
+    Switch.BackgroundColor3 = defaultState and Color3.fromRGB(0, 170, 255) or Color3.fromRGB(60, 65, 80)
+    Switch.Text = defaultState and "ON" or "OFF"
+    Switch.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Switch.Font = Enum.Font.GothamBold
+    Switch.TextSize = 12
+    Switch.Parent = Frame
+
+    local SwitchCorner = Instance.new("UICorner")
+    SwitchCorner.CornerRadius = UDim.new(0, 12)
+    SwitchCorner.Parent = Switch
+
+    local state = defaultState
+    Switch.MouseButton1Click:Connect(function()
+        state = not state
+        Switch.BackgroundColor3 = state and Color3.fromRGB(0, 170, 255) or Color3.fromRGB(60, 65, 80)
+        Switch.Text = state and "ON" or "OFF"
+        callback(state)
+    end)
+end
+
+local function CreateButton(text, callback)
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(1, -6, 0, 38)
+    Btn.BackgroundColor3 = Color3.fromRGB(35, 39, 50)
+    Btn.Text = text
+    Btn.TextColor3 = Color3.fromRGB(0, 190, 255)
+    Btn.Font = Enum.Font.GothamBold
+    Btn.TextSize = 14
+    Btn.Parent = Container
+
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 8)
+    Corner.Parent = Btn
+
+    Btn.MouseButton1Click:Connect(callback)
+end
+
+local function CreateRaritySelector()
+    local SelectorBox = Instance.new("Frame")
+    SelectorBox.Size = UDim2.new(1, -6, 0, 132)
+    SelectorBox.BackgroundColor3 = Color3.fromRGB(26, 29, 38)
+    SelectorBox.BorderSizePixel = 0
+    SelectorBox.Parent = Container
+
+    local BoxCorner = Instance.new("UICorner")
+    BoxCorner.CornerRadius = UDim.new(0, 8)
+    BoxCorner.Parent = SelectorBox
+
+    local BoxStroke = Instance.new("UIStroke")
+    BoxStroke.Color = Color3.fromRGB(45, 52, 68)
+    BoxStroke.Thickness = 1
+    BoxStroke.Parent = SelectorBox
+
+    local HeaderLabel = Instance.new("TextLabel")
+    HeaderLabel.Size = UDim2.new(1, -16, 0, 26)
+    HeaderLabel.Position = UDim2.new(0, 10, 0, 4)
+    HeaderLabel.BackgroundTransparency = 1
+    HeaderLabel.Text = "Steal Rarity: All"
+    HeaderLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+    HeaderLabel.Font = Enum.Font.GothamBold
+    HeaderLabel.TextSize = 13
+    HeaderLabel.TextXAlignment = Enum.TextXAlignment.Left
+    HeaderLabel.Parent = SelectorBox
+
+    local GridFrame = Instance.new("Frame")
+    GridFrame.Size = UDim2.new(1, -16, 0, 94)
+    GridFrame.Position = UDim2.new(0, 8, 0, 32)
+    GridFrame.BackgroundTransparency = 1
+    GridFrame.Parent = SelectorBox
+
+    local GridLayout = Instance.new("UIGridLayout")
+    GridLayout.CellSize = UDim2.new(0.25, -4, 0, 28)
+    GridLayout.CellPadding = UDim2.new(0, 5, 0, 5)
+    GridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    GridLayout.Parent = GridFrame
+
+    local buttons = {}
+    local options = {"All"}
+    for _, r in ipairs(Rarities) do
+        table.insert(options, r)
+    end
+
+    local function RefreshHighlights()
+        for opt, btn in pairs(buttons) do
+            local active = (Config.SelectedRarity == opt)
+            btn.BackgroundColor3 = active and Color3.fromRGB(0, 170, 255) or Color3.fromRGB(38, 42, 54)
+            btn.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 210, 220)
+        end
+        HeaderLabel.Text = "Steal Rarity: " .. Config.SelectedRarity
+    end
+
+    for _, opt in ipairs(options) do
+        local optBtn = Instance.new("TextButton")
+        optBtn.BackgroundColor3 = (opt == "All") and Color3.fromRGB(0, 170, 255) or Color3.fromRGB(38, 42, 54)
+        optBtn.Text = opt
+        optBtn.TextColor3 = (opt == "All") and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 210, 220)
+        optBtn.Font = Enum.Font.GothamBold
+        optBtn.TextSize = 11
+        optBtn.Parent = GridFrame
+
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 6)
+        c.Parent = optBtn
+
+        buttons[opt] = optBtn
+        optBtn.MouseButton1Click:Connect(function()
+            Config.SelectedRarity = opt
+            RefreshHighlights()
+        end)
+    end
+end
+
+local function IsValidPart(part)
+    return part and part:IsA("BasePart") and part.Parent ~= nil
+end
+
+local function ResolveEggPart(egg)
+    if not egg or not egg.Parent then return nil end
+    if egg:IsA("BasePart") then
+        return egg
+    elseif egg:IsA("Model") then
+        if IsValidPart(egg.PrimaryPart) then
+            return egg.PrimaryPart
+        end
+        for _, child in ipairs(egg:GetDescendants()) do
+            if IsValidPart(child) then
+                return child
+            end
+        end
+    end
+    return nil
+end
+
+local function GetEggRarityText(egg)
+    local parts = {string.lower(egg.Name)}
+    if egg.Parent and egg.Parent ~= Workspace then
+        table.insert(parts, string.lower(egg.Parent.Name))
+    end
+    for _, desc in ipairs(egg:GetDescendants()) do
+        if desc:IsA("StringValue") or desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("BillboardGui") then
+            local val = desc:IsA("StringValue") and desc.Value or (desc:IsA("TextLabel") or desc:IsA("TextButton")) and desc.Text or ""
+            if val ~= "" then
+                table.insert(parts, string.lower(val))
+            end
+        end
+    end
+    return table.concat(parts, " ")
+end
+
+local function MatchesSelectedRarity(egg)
+    if Config.SelectedRarity == "All" then
+        return true
+    end
+    local targetLower = string.lower(Config.SelectedRarity)
+    local combined = GetEggRarityText(egg)
+    return string.find(combined, targetLower, 1, true) ~= nil
+end
+
+local function GetAllEggs()
+    local eggs = {}
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if (obj:IsA("BasePart") or obj:IsA("Model")) and string.find(string.lower(obj.Name), "egg", 1, true) then
+            if ResolveEggPart(obj) then
+                table.insert(eggs, obj)
+            end
+        end
+    end
+    return eggs
+end
+
+local function IsOwnedByOtherPlayer(obj)
+    local fullPath = string.lower(obj:GetFullName())
+    local myName = string.lower(LocalPlayer.Name)
+    local myDisplay = string.lower(LocalPlayer.DisplayName)
+
+    if string.find(fullPath, myName, 1, true) or string.find(fullPath, myDisplay, 1, true) then
+        return false
+    end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            local pName = string.lower(plr.Name)
+            local pDisplay = string.lower(plr.DisplayName)
+            if string.find(fullPath, pName, 1, true) or string.find(fullPath, pDisplay, 1, true) then
+                return true
+            end
+        end
+    end
+
+    if string.find(fullPath, "steal", 1, true) or string.find(fullPath, "enemy", 1, true) or string.find(fullPath, "other", 1, true) then
+        return true
+    end
+
+    return false
+end
+
+local function GetStealableEggs()
+    local stealable = {}
+    local allEggs = GetAllEggs()
+
+    for _, egg in ipairs(allEggs) do
+        if IsOwnedByOtherPlayer(egg) and MatchesSelectedRarity(egg) then
+            table.insert(stealable, egg)
+        end
+    end
+
+    if #stealable == 0 and HumanoidRootPart then
+        for _, egg in ipairs(allEggs) do
+            if MatchesSelectedRarity(egg) then
+                local part = ResolveEggPart(egg)
+                if IsValidPart(part) then
+                    local dist = (part.Position - HumanoidRootPart.Position).Magnitude
+                    if dist > 25 then
+                        table.insert(stealable, egg)
+                    end
+                end
+            end
+        end
+    end
+
+    return stealable
+end
+
+local function FindMyBasePart()
+    local myName = string.lower(LocalPlayer.Name)
+    local myDisplay = string.lower(LocalPlayer.DisplayName)
+
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if IsValidPart(obj) then
+            local nameLower = string.lower(obj.Name)
+            local pathLower = string.lower(obj:GetFullName())
+            local matchesPlayer = string.find(pathLower, myName, 1, true) or string.find(pathLower, myDisplay, 1, true)
+            local isBase = string.find(nameLower, "base", 1, true)
+                or string.find(nameLower, "deposit", 1, true)
+                or string.find(nameLower, "drop", 1, true)
+                or string.find(nameLower, "home", 1, true)
+                or string.find(nameLower, "collector", 1, true)
+
+            if isBase and matchesPlayer then
+                return obj
+            end
+        end
+    end
+
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if IsValidPart(obj) then
+            local nameLower = string.lower(obj.Name)
+            if string.find(nameLower, "base", 1, true)
+                or string.find(nameLower, "deposit", 1, true)
+                or string.find(nameLower, "drop", 1, true)
+                or string.find(nameLower, "sell", 1, true)
+                or string.find(nameLower, "collector", 1, true) then
+                return obj
+            end
+        end
+    end
+
+    return nil
+end
+
+local function SafeTeleport(targetCFrame)
+    if not HumanoidRootPart or not HumanoidRootPart.Parent then return end
+    local hum = Character and Character:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.Sit = false
+    end
+    HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+    HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+    HumanoidRootPart.CFrame = targetCFrame
+end
+
+local function TriggerGrab(part)
+    if not IsValidPart(part) or not HumanoidRootPart then return false end
+    SafeTeleport(part.CFrame + Vector3.new(0, 2.5, 0))
+
+    local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if not prompt and part.Parent then
+        prompt = part.Parent:FindFirstChildWhichIsA("ProximityPrompt", true)
+    end
+    if prompt and fireproximityprompt then
+        pcall(function()
+            fireproximityprompt(prompt)
+        end)
+    end
+
+    if firetouchinterest then
+        pcall(function()
+            firetouchinterest(HumanoidRootPart, part, 0)
+            task.wait(0.05)
+            firetouchinterest(HumanoidRootPart, part, 1)
+        end)
+    end
+
+    return true
+end
+
+local function ReturnToBase(fastMode)
+    local basePart = FindMyBasePart()
+    if not IsValidPart(basePart) or not HumanoidRootPart then return end
+
+    if fastMode then
+        task.wait(1)
+    end
+
+    SafeTeleport(basePart.CFrame + Vector3.new(0, 4, 0))
+
+    if firetouchinterest then
+        pcall(function()
+            firetouchinterest(HumanoidRootPart, basePart, 0)
+            task.wait(0.05)
+            firetouchinterest(HumanoidRootPart, basePart, 1)
+        end)
+    end
+
+    local prompt = basePart:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if not prompt and basePart.Parent then
+        prompt = basePart.Parent:FindFirstChildWhichIsA("ProximityPrompt", true)
+    end
+    if prompt and fireproximityprompt then
+        pcall(function()
+            fireproximityprompt(prompt)
+        end)
+    end
+end
+
+local function FindActiveBoss()
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model") then
+            local nameLower = string.lower(obj.Name)
+            local hum = obj:FindFirstChildOfClass("Humanoid")
+            local root = obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart
+            if hum and hum.Health > 0 and IsValidPart(root) then
+                if string.find(nameLower, "boss", 1, true)
+                    or string.find(nameLower, "raid", 1, true)
+                    or string.find(nameLower, "titan", 1, true)
+                    or string.find(nameLower, "upd", 1, true)
+                    or string.find(nameLower, "event", 1, true) then
+                    return obj, hum, root
+                end
+            end
+        end
+    end
+    return nil, nil, nil
+end
+
+local function AttackBossStep()
+    local bossModel, bossHum, bossRoot = FindActiveBoss()
+    if not bossModel or not bossHum or not IsValidPart(bossRoot) or not HumanoidRootPart then
+        return false
+    end
+
+    SafeTeleport(bossRoot.CFrame * CFrame.new(0, 0, 5) + Vector3.new(0, 1, 0))
+
+    local tool = Character and Character:FindFirstChildOfClass("Tool")
+    if tool then
+        pcall(function()
+            tool:Activate()
+        end)
+    end
+
+    if VirtualUser then
+        pcall(function()
+            VirtualUser:ClickButton1(Vector2.new())
+        end)
+    end
+
+    return true
+end
+
+local function FindTreadmill()
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("BasePart") or obj:IsA("Model") then
+            local nameLower = string.lower(obj.Name)
+            if string.find(nameLower, "treadmill", 1, true)
+                or string.find(nameLower, "machine", 1, true)
+                or string.find(nameLower, "train", 1, true)
+                or string.find(nameLower, "workout", 1, true)
+                or string.find(nameLower, "gym", 1, true) then
+                local part = obj:IsA("BasePart") and obj or (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true))
+                if IsValidPart(part) then
+                    return obj, part
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
+local function RunTreadmillStep()
+    local machineObj, machinePart = FindTreadmill()
+    if not machineObj or not IsValidPart(machinePart) or not HumanoidRootPart then
+        return false
+    end
+
+    local seat = machineObj:FindFirstChildWhichIsA("Seat", true) or machineObj:FindFirstChildWhichIsA("VehicleSeat", true)
+    if IsValidPart(seat) then
+        SafeTeleport(seat.CFrame + Vector3.new(0, 1.5, 0))
+    else
+        SafeTeleport(machinePart.CFrame + Vector3.new(0, 3, 0))
+    end
+
+    local prompt = machineObj:FindFirstChildWhichIsA("ProximityPrompt", true)
+    if prompt and fireproximityprompt then
+        pcall(function()
+            fireproximityprompt(prompt)
+        end)
+    end
+
+    if firetouchinterest then
+        pcall(function()
+            firetouchinterest(HumanoidRootPart, machinePart, 0)
+            task.wait(0.05)
+            firetouchinterest(HumanoidRootPart, machinePart, 1)
+        end)
+    end
+
+    return true
+end
+
+CreateToggle("Auto Steal Egg", false, function(val)
+    Config.AutoSteal = val
+end)
+
+CreateRaritySelector()
+
+CreateToggle("Auto Return Base", true, function(val)
+    Config.AutoReturnBase = val
+end)
+
+CreateToggle("Admin Abuse 1s Return", false, function(val)
+    Config.AdminAbuseFastReturn = val
+end)
+
+CreateToggle("Auto Collect Eggs", false, function(val)
+    Config.AutoCollect = val
+end)
+
+CreateToggle("Auto Boss (UPD)", false, function(val)
+    Config.AutoBoss = val
+end)
+
+CreateToggle("Auto Treadmill (No Egg)", false, function(val)
+    Config.AutoTreadmill = val
+end)
+
+CreateToggle("Auto Deposit", false, function(val)
+    Config.AutoDeposit = val
+end)
+
+CreateToggle("Egg ESP", false, function(val)
+    Config.EggESP = val
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj.Name == "AnhBoESP" then
+            obj:Destroy()
+        end
+    end
+    if val then
+        for _, egg in ipairs(GetAllEggs()) do
+            local target = ResolveEggPart(egg)
+            if IsValidPart(target) and not target:FindFirstChild("AnhBoESP") then
+                local isEnemy = IsOwnedByOtherPlayer(egg)
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "AnhBoESP"
+                highlight.FillColor = isEnemy and Color3.fromRGB(255, 75, 75) or Color3.fromRGB(0, 255, 170)
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight.Parent = target
+            end
+        end
+    end
+end)
+
+CreateToggle("Speed Boost x2", false, function(val)
+    Config.WalkSpeed = val and 36 or 16
+    if Character and Character:FindFirstChildOfClass("Humanoid") then
+        Character:FindFirstChildOfClass("Humanoid").WalkSpeed = Config.WalkSpeed
+    end
+end)
+
+CreateToggle("Anti AFK", true, function(val)
+    Config.AntiAFK = val
+end)
+
+CreateButton("TP Base", function()
+    ReturnToBase(false)
+end)
+
+task.spawn(function()
+    while task.wait(Config.CollectDelay) do
+        local didAction = false
+
+        if Config.AutoSteal and HumanoidRootPart then
+            for _, egg in ipairs(GetStealableEggs()) do
+                if not Config.AutoSteal then break end
+                local part = ResolveEggPart(egg)
+                if IsValidPart(part) then
+                    didAction = true
+                    TriggerGrab(part)
+                    if Config.AutoReturnBase then
+                        ReturnToBase(Config.AdminAbuseFastReturn)
+                        task.wait(0.15)
+                    else
+                        task.wait(0.2)
+                    end
+                end
+            end
+        end
+
+        if Config.AutoCollect and HumanoidRootPart then
+            for _, egg in ipairs(GetAllEggs()) do
+                if not Config.AutoCollect then break end
+                local part = ResolveEggPart(egg)
+                if IsValidPart(part) then
+                    didAction = true
+                    TriggerGrab(part)
+                    if Config.AdminAbuseFastReturn and Config.AutoReturnBase then
+                        ReturnToBase(true)
+                    end
+                    task.wait(0.15)
+                end
+            end
+        end
+
+        if Config.AutoBoss and HumanoidRootPart then
+            local attacked = AttackBossStep()
+            if attacked then
+                didAction = true
+            end
+        end
+
+        if Config.AutoTreadmill and not didAction and HumanoidRootPart then
+            RunTreadmillStep()
+        end
+
+        if Config.AutoDeposit and HumanoidRootPart then
+            ReturnToBase(Config.AdminAbuseFastReturn)
+        end
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if Character and Character:FindFirstChildOfClass("Humanoid") then
+        if Character:FindFirstChildOfClass("Humanoid").WalkSpeed ~= Config.WalkSpeed then
+            Character:FindFirstChildOfClass("Humanoid").WalkSpeed = Config.WalkSpeed
+        end
+    end
 end)
