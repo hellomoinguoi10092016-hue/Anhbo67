@@ -1,0 +1,89 @@
+--// Anh Bo Ba Khi Hub
+--// Game: Steal an Egg / Egg Simulator
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local VirtualUser = game:GetService("VirtualUser")
+local Workspace = game:GetService("Workspace")
+
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+
+local function RefreshCharacter(newChar)
+    Character = newChar
+    Humanoid = newChar:WaitForChild("Humanoid")
+    HumanoidRootPart = newChar:WaitForChild("HumanoidRootPart")
+end
+
+LocalPlayer.CharacterAdded:Connect(RefreshCharacter)
+
+local Rarities = {
+    "Divine",
+    "Eternal",
+    "Secret",
+    "Cosmic",
+    "Mythic",
+    "Legendary",
+    "Uncommon",
+    "Common"
+}
+
+local Config = {
+    AutoCollect = false,
+    AutoSteal = false,
+    SelectedRarity = "All",
+    AutoReturnBase = true,
+    AdminAbuseFastReturn = false,
+    AutoHatch = false,
+    AutoBoss = false,
+    AutoTreadmill = false,
+    AutoClaimRewards = false,
+    AutoLockBase = false,
+    AutoDeposit = false,
+    AutoJump = false,
+    Noclip = false,
+    EggESP = false,
+    PlayerESP = false,
+    WalkSpeed = 16,
+    ReturnSteps = 5,
+    StepDistance = 400,
+    ReturnSprintSpeed = 120,
+    AntiAFK = true,
+    CollectDelay = 0.25
+}
+
+LocalPlayer.Idled:Connect(function()
+    if Config.AntiAFK then
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+    end
+end)
+
+local function TweenProp(obj, info, props)
+    local tw = TweenService:Create(obj, info, props)
+    tw:Play()
+    return tw
+end
+
+local RainbowSequence = ColorSequence.new({
+    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 65, 85)),
+    ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 165, 40)),
+    ColorSequenceKeypoint.new(0.33, Color3.fromRGB(250, 235, 60)),
+    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(55, 245, 130)),
+    ColorSequenceKeypoint.new(0.67, Color3.fromRGB(50, 195, 255)),
+    ColorSequenceKeypoint.new(0.83, Color3.fromRGB(165, 85, 255)),
+    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 65, 85))
+})
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "AnhBoBaKhiHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local function CreateSpaceBackdrop(parent, starCount, seed)
+    local rng = Random.new(seed or 42)
+    local Space
