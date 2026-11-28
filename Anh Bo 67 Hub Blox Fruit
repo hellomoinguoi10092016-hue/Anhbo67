@@ -1,20 +1,20 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 
-local HUB_TITLE = "Anh Bo 67 Hub"
+local HUB_TITLE = "Anh Bo 67 Hub - Blox Fruits"
 
 local State = {
 	AutoFarm = false,
 	Aimbot = false,
+	AutoHaki = false,
 	FarmDistance = 8,
 	FarmHeight = 10,
-	MaxSearchDistance = 1200,
-	Visible = true,
+	MaxSearchDistance = 1500,
+	Minimized = false,
 }
 
 local function getCharacter()
@@ -50,107 +50,223 @@ local function getNearestEnemy(maxDist)
 		return nil
 	end
 
-	local closestModel = nil
-	local closestRoot = nil
-	local shortestDistance = maxDist or math.huge
+	local bestModel, bestRoot = nil, nil
+	local bestDist = maxDist or math.huge
 
 	for _, enemy in ipairs(enemiesFolder:GetChildren()) do
 		if isAliveModel(enemy) then
-			local enemyRoot = enemy:FindFirstChild("HumanoidRootPart")
-			local dist = (enemyRoot.Position - myRoot.Position).Magnitude
-			if dist < shortestDistance then
-				shortestDistance = dist
-				closestModel = enemy
-				closestRoot = enemyRoot
+			local eRoot = enemy:FindFirstChild("HumanoidRootPart")
+			local dist = (eRoot.Position - myRoot.Position).Magnitude
+			if dist < bestDist then
+				bestDist = dist
+				bestModel = enemy
+				bestRoot = eRoot
 			end
 		end
 	end
 
-	return closestModel, closestRoot
+	return bestModel, bestRoot
 end
 
 local function equipWeapon(char)
 	local backpack = LocalPlayer:FindFirstChild("Backpack")
-	if not char or not backpack then
-		return nil
+	local hum = getHumanoid(char)
+	if not char or not backpack or not hum then
+		return
 	end
 
-	local equippedTool = char:FindFirstChildOfClass("Tool")
-	if equippedTool then
-		return equippedTool
+	if char:FindFirstChildOfClass("Tool") then
+		return
 	end
 
-	local preferredTool = nil
+	for _, item in ipairs(backpack:GetChildren()) do
+		if item:IsA("Tool") and (item.ToolTip == "Melee" or item.ToolTip == "Sword") then
+			hum:EquipTool(item)
+			return
+		end
+	end
+
 	for _, item in ipairs(backpack:GetChildren()) do
 		if item:IsA("Tool") then
-			if item.ToolTip == "Melee" or item.ToolTip == "Sword" then
-				preferredTool = item
-				break
-			elseif not preferredTool then
-				preferredTool = item
-			end
+			hum:EquipTool(item)
+			return
 		end
 	end
-
-	if preferredTool then
-		local hum = getHumanoid(char)
-		if hum then
-			hum:EquipTool(preferredTool)
-		end
-	end
-
-	return preferredTool
 end
 
-local function triggerAttack()
+local function enableBuso(char)
+	if not State.AutoHaki or not char then
+		return
+	end
+	if not char:FindFirstChild("HasBuso") then
+		local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+		local commF = remotes and remotes:FindFirstChild("CommF_")
+		if commF then
+			pcall(function()
+				commF:InvokeServer("Buso")
+			end)
+		end
+	end
+end
+
+local function clickCenter()
 	if not Camera then
 		return
 	end
-	local viewportSize = Camera.ViewportSize
-	local x = viewportSize.X * 0.5
-	local y = viewportSize.Y * 0.5
+	local vp = Camera.ViewportSize
+	local x, y = vp.X * 0.5, vp.Y * 0.5
 	VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 0)
 	VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 0)
 end
 
-local function createHubUi()
+local function buildUi()
 	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local existingGui = playerGui:FindFirstChild("AnhBo67HubGui")
-	if existingGui then
-		existingGui:Destroy()
+	local old = playerGui:FindFirstChild("AnhBo67BloxFruitsGui")
+	if old then
+		old:Destroy()
 	end
 
 	local screenGui = Instance.new("ScreenGui")
-	screenGui.Name = "AnhBo67HubGui"
+	screenGui.Name = "AnhBo67BloxFruitsGui"
 	screenGui.ResetOnSpawn = false
-	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screenGui.Parent = playerGui
 
-	local mainFrame = Instance.new("Frame")
-	mainFrame.Name = "MainFrame"
-	mainFrame.Size = UDim2.fromOffset(340, 260)
-	mainFrame.Position = UDim2.fromScale(0.5, 0.5)
-	mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-	mainFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
-	mainFrame.BorderSizePixel = 0
-	mainFrame.Active = true
-	mainFrame.Draggable = true
-	mainFrame.Parent = screenGui
+	local main = Instance.new("Frame")
+	main.Name = "Main"
+	main.Size = UDim2.fromOffset(330, 290)
+	main.Position = UDim2.fromScale(0.5, 0.5)
+	main.AnchorPoint = Vector2.new(0.5, 0.5)
+	main.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+	main.BorderSizePixel = 0
+	main.Active = true
+	main.Draggable = true
+	main.Parent = screenGui
 
-	local mainCorner = Instance.new("UICorner")
-	mainCorner.CornerRadius = UDim.new(0, 14)
-	mainCorner.Parent = mainFrame
+	Instance.new("UICorner", main).CornerRadius = UDim.new(0, 14)
 
-	local mainStroke = Instance.new("UIStroke")
-	mainStroke.Color = Color3.fromRGB(220, 68, 55)
-	mainStroke.Thickness = 1.5
-	mainStroke.Parent = mainFrame
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(220, 68, 55)
+	stroke.Thickness = 1.5
+	stroke.Parent = main
 
-	local titleLabel = Instance.new("TextLabel")
-	titleLabel.Name = "TitleLabel"
-	titleLabel.Size = UDim2.new(1, -24, 0, 42)
-	titleLabel.Position = UDim2.fromOffset(12, 10)
-	titleLabel.BackgroundTransparency = 1
-	titleLabel.Font = Enum.Font.GothamBold
-	titleLabel.TextSize = 20
-	titleLabel.TextColor3 = Color3.fromRGB(245, 247, 250
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, -76, 0, 38)
+	title.Position = UDim2.fromOffset(12, 8)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 17
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = Color3.fromRGB(245, 247, 250)
+	title.Text = HUB_TITLE
+	title.Parent = main
+
+	local minBtn = Instance.new("TextButton")
+	minBtn.Size = UDim2.fromOffset(48, 32)
+	minBtn.Position = UDim2.new(1, -60, 0, 11)
+	minBtn.BackgroundColor3 = Color3.fromRGB(48, 53, 66)
+	minBtn.Font = Enum.Font.GothamBold
+	minBtn.TextSize = 13
+	minBtn.TextColor3 = Color3.new(1, 1, 1)
+	minBtn.Text = "-"
+	minBtn.Parent = main
+	Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 8)
+
+	local status = Instance.new("TextLabel")
+	status.Size = UDim2.new(1, -24, 0, 24)
+	status.Position = UDim2.fromOffset(12, 48)
+	status.BackgroundTransparency = 1
+	status.Font = Enum.Font.GothamMedium
+	status.TextSize = 13
+	status.TextXAlignment = Enum.TextXAlignment.Left
+	status.TextColor3 = Color3.fromRGB(175, 182, 196)
+	status.Text = "Status: Idle"
+	status.Parent = main
+
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.Size = UDim2.new(1, 0, 1, -76)
+	body.Position = UDim2.fromOffset(0, 76)
+	body.BackgroundTransparency = 1
+	body.Parent = main
+
+	local function makeToggle(labelText, yPos, getter, setter)
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1, -32, 0, 46)
+		btn.Position = UDim2.fromOffset(16, yPos)
+		btn.BorderSizePixel = 0
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 14
+		btn.TextColor3 = Color3.new(1, 1, 1)
+		btn.Parent = body
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
+
+		local function refresh()
+			local active = getter()
+			btn.Text = labelText .. ": " .. (active and "ON" or "OFF")
+			btn.BackgroundColor3 = active and Color3.fromRGB(36, 150, 82) or Color3.fromRGB(48, 53, 66)
+		end
+
+		refresh()
+		btn.MouseButton1Click:Connect(function()
+			setter(not getter())
+			refresh()
+		end)
+	end
+
+	makeToggle("Auto Farm", 4, function() return State.AutoFarm end, function(v) State.AutoFarm = v end)
+	makeToggle("Aimbot", 58, function() return State.Aimbot end, function(v) State.Aimbot = v end)
+	makeToggle("Auto Buso (Haki)", 112, function() return State.AutoHaki end, function(v) State.AutoHaki = v end)
+
+	minBtn.MouseButton1Click:Connect(function()
+		State.Minimized = not State.Minimized
+		body.Visible = not State.Minimized
+		status.Visible = not State.Minimized
+		minBtn.Text = State.Minimized and "+" or "-"
+		main.Size = State.Minimized and UDim2.fromOffset(330, 54) or UDim2.fromOffset(330, 290)
+	end)
+
+	return status
+end
+
+local statusLabel = buildUi()
+
+task.spawn(function()
+	while true do
+		local char = getCharacter()
+		local hrp = getRootPart(char)
+		local hum = getHumanoid(char)
+
+		if State.AutoFarm and char and hrp and hum and hum.Health > 0 then
+			enableBuso(char)
+			equipWeapon(char)
+
+			local enemy, eRoot = getNearestEnemy(State.MaxSearchDistance)
+			if enemy and eRoot then
+				statusLabel.Text = "Farming: " .. enemy.Name
+				local pos = eRoot.Position + Vector3.new(0, State.FarmHeight, State.FarmDistance)
+				hrp.AssemblyLinearVelocity = Vector3.zero
+				hrp.CFrame = CFrame.lookAt(pos, eRoot.Position)
+				clickCenter()
+			else
+				statusLabel.Text = "Status: No enemy nearby"
+			end
+		else
+			if char and hrp and hum and hum.Health > 0 then
+				enableBuso(char)
+			end
+			statusLabel.Text = State.Aimbot and "Status: Aimbot active" or "Status: Idle"
+		end
+
+		task.wait(0.12)
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if not State.Aimbot then
+		return
+	end
+	local _, eRoot = getNearestEnemy(State.MaxSearchDistance)
+	if eRoot and Camera then
+		Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, eRoot.Position + Vector3.new(0, 1.5, 0))
+	end
+end)
